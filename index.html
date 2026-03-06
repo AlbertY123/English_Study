@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>English Study</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <h1>English Study</h1>
+        <p class="brand-byline">by YAO, Albert</p>
+        <p class="small">Quotes • Plans • Memorise • Feedback</p>
+      </div>
+
+      <div class="card compact">
+        <label class="small">Current book</label>
+        <div class="row inline">
+          <select id="bookSelect"></select>
+          <button id="goBooksBtn" class="ghost" title="Manage books">Books</button>
+        </div>
+      </div>
+
+      <nav>
+        <button class="tab-btn active" data-tab="books">Books</button>
+        <button class="tab-btn" data-tab="quotes">Quotes</button>
+        <button class="tab-btn" data-tab="memorise">Memorise</button>
+        <button class="tab-btn" data-tab="plans">Plans</button>
+        <button class="tab-btn" data-tab="grade">Grade</button>
+        <button class="tab-btn" data-tab="settings">AI Setup</button>
+      </nav>
+    </aside>
+
+    <main class="main">
+      <!-- BOOKS -->
+      <section id="books" class="tab active">
+        <h2>Books</h2>
+
+        <div class="card">
+          <h3>Add book</h3>
+          <div class="row three">
+            <div>
+              <label>Title</label>
+              <input id="newBookTitle" placeholder="e.g. Of Mice and Men" />
+            </div>
+            <div>
+              <label>Author</label>
+              <input id="newBookAuthor" placeholder="e.g. John Steinbeck" />
+            </div>
+            <div>
+              <label>Themes (comma-separated)</label>
+              <input id="newBookThemes" placeholder="e.g. isolation, dreams, power" />
+            </div>
+          </div>
+          <div class="actions">
+            <button id="addBookBtn" class="primary">Add book</button>
+            <button id="aiBookThemesBtn" class="ghost">AI: suggest themes</button>
+            <button id="createOmmpackBtn" class="ghost">Add Of Mice and Men starter book</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Your books</h3>
+          <div id="bookList"></div>
+        </div>
+      </section>
+
+      <!-- QUOTES -->
+      <section id="quotes" class="tab">
+        <h2>Quotes</h2>
+
+        <div class="card">
+          <h3>Add / edit</h3>
+
+          <div class="row">
+            <div>
+              <label>Starter quote (optional)</label>
+              <select id="prebuiltSelect"></select>
+            </div>
+            <div class="button-stack">
+              <button id="loadPrebuiltBtn">Load</button>
+              <button id="importAllPrebuiltBtn" class="ghost">Import starter quotes</button>
+            </div>
+          </div>
+
+          <input type="hidden" id="editingQuoteId" />
+
+          <label>Quote</label>
+          <textarea id="quoteText" rows="3" placeholder="Paste the quote"></textarea>
+
+          <div class="row three">
+            <div>
+              <label>Speaker</label>
+              <input id="quoteSpeaker" placeholder="e.g. George" />
+            </div>
+            <div>
+              <label>Location</label>
+              <input id="quoteLocation" placeholder="e.g. Chapter 4" />
+            </div>
+            <div>
+              <label>Memorise</label>
+              <select id="quoteMemorise">
+                <option value="yes">Yes</option>
+                <option value="no">No</option>
+              </select>
+            </div>
+          </div>
+
+          <label>Themes</label>
+          <div id="themeCheckboxes" class="theme-grid"></div>
+
+          <div class="row">
+            <div>
+              <h4 class="tight">Theme meanings</h4>
+              <p class="small tight">Same quote can mean different things in different themes.</p>
+            </div>
+          </div>
+          <div id="themeNotesArea"></div>
+
+          <div class="actions">
+            <button id="saveQuoteBtn" class="primary">Save quote</button>
+            <button id="aiSuggestQuoteThemesBtn" class="ghost">AI: suggest themes</button>
+            <button id="aiQuoteMeaningsBtn" class="ghost">AI: fill theme meanings</button>
+            <button id="clearQuoteBtn" class="ghost">Clear</button>
+          </div>
+          <div id="quoteAiOutput" class="output"></div>
+        </div>
+
+        <div class="card">
+          <div class="row three">
+            <div>
+              <label>Filter by theme</label>
+              <select id="quoteFilterTheme"></select>
+            </div>
+            <div>
+              <label>Search</label>
+              <input id="quoteSearch" placeholder="quote / speaker" />
+            </div>
+            <div>
+              <label>Sort</label>
+              <select id="quoteSort">
+                <option value="newest">Newest</option>
+                <option value="location">Location</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="quoteList"></div>
+        </div>
+      </section>
+
+      <!-- MEMORISE -->
+      <section id="memorise" class="tab">
+        <h2>Memorise</h2>
+
+        <div class="card">
+          <div class="row three">
+            <div>
+              <label>Theme</label>
+              <select id="memoryTheme"></select>
+            </div>
+            <div>
+              <label>Mode</label>
+              <select id="memoryMode">
+                <option value="flash">Flashcard</option>
+                <option value="type-analysis">Type meaning from quote</option>
+                <option value="type-quote">Type quote from meaning</option>
+                <option value="ai-judge-analysis">AI judges your analysis</option>
+              </select>
+            </div>
+            <div>
+              <label>Timer</label>
+              <select id="memoryTimer">
+                <option value="0">Off</option>
+                <option value="30">30s</option>
+                <option value="60">60s</option>
+                <option value="90">90s</option>
+                <option value="120">120s</option>
+              </select>
+            </div>
+            <div class="button-stack">
+              <button id="startMemorySessionBtn" class="primary">Start</button>
+            </div>
+          </div>
+
+          <p id="memoryDueCount" class="small"></p>
+          <p id="memoryTimerDisplay" class="small"></p>
+
+          <div class="memory-box">
+            <h3 id="memoryPrompt">Press Start</h3>
+            <p id="memoryMeta" class="small"></p>
+
+            <div id="memoryTypeArea" class="hidden">
+              <label>Your answer</label>
+              <textarea id="memoryAnswer" rows="4"></textarea>
+              <button id="checkMemoryAnswerBtn" class="ghost">Check</button>
+            </div>
+
+            <details id="memoryReveal" class="hidden">
+              <summary>Show target</summary>
+              <p id="memoryTarget"></p>
+            </details>
+
+            <div id="memoryScoreBox" class="small"></div>
+          </div>
+
+          <div class="actions">
+            <button id="memoryAgainBtn" class="danger">Again</button>
+            <button id="memoryHardBtn" class="warn">Hard</button>
+            <button id="memoryGoodBtn" class="good">Good</button>
+            <button id="memoryEasyBtn" class="ghost">Easy</button>
+            <button id="aiMemoryHintBtn" class="ghost">AI: memory hint</button>
+          </div>
+          <div id="memoryAiOutput" class="output"></div>
+        </div>
+      </section>
+
+      <!-- PLANS -->
+      <section id="plans" class="tab">
+        <h2>Plans</h2>
+
+        <div class="card">
+          <div class="row three">
+            <div>
+              <label>Prompt</label>
+              <textarea id="planPrompt" rows="2" placeholder="Paste the essay question"></textarea>
+            </div>
+            <div>
+              <label>Theme</label>
+              <select id="planTheme"></select>
+            </div>
+            <div>
+              <label>Template (optional)</label>
+              <select id="templateSelect"></select>
+            </div>
+          </div>
+
+          <div class="actions">
+            <button id="newPlanBtn" class="primary">New 3-paragraph plan</button>
+            <button id="loadTemplateBtn" class="ghost">Load template</button>
+            <button id="aiDraftPlanBtn" class="ghost">AI: draft remaining plan</button>
+            <button id="aiPolishPlanBtn" class="ghost">AI: improve sentences</button>
+            <button id="savePlanBtn" class="ghost">Save</button>
+            <button id="copyPlanBtn" class="ghost">Copy</button>
+          </div>
+
+          <div id="planEditor"></div>
+          <div id="planAiOutput" class="output"></div>
+        </div>
+
+        <div class="card">
+          <h3>Saved</h3>
+          <div id="savedPlans"></div>
+        </div>
+      </section>
+
+      <!-- GRADE -->
+      <section id="grade" class="tab">
+        <h2>Grade</h2>
+
+        <div class="card">
+          <div class="row">
+            <div>
+              <label>Prompt (optional)</label>
+              <textarea id="gradePrompt" rows="2" placeholder="Essay question"></textarea>
+            </div>
+            <div>
+              <p id="activeAiSummary" class="small"></p>
+              <button id="goSettingsFromGradeBtn" class="ghost">Open AI setup</button>
+            </div>
+          </div>
+
+          <label>Custom rubric for AI grading (optional)</label>
+          <textarea id="gradeRubricText" rows="6" placeholder="Paste custom rubric here (markdown/text). AI grading will use this rubric."></textarea>
+
+          <div class="row">
+            <div>
+              <label>Upload rubric file (.txt/.md)</label>
+              <input id="gradeRubricFile" type="file" accept=".txt,.md,text/plain,text/markdown" />
+            </div>
+            <div class="actions">
+              <button id="clearRubricBtn" class="ghost">Clear custom rubric</button>
+            </div>
+          </div>
+
+          <label>Essay</label>
+          <textarea id="gradeEssay" rows="12" placeholder="Paste your essay here"></textarea>
+
+          <div class="actions">
+            <button id="aiGradeBtn" class="primary">Grade (AI)</button>
+          </div>
+
+          <div id="gradeOutput" class="output"></div>
+        </div>
+      </section>
+
+      <!-- SETTINGS -->
+      <section id="settings" class="tab">
+        <h2>AI Setup</h2>
+
+        <div class="card">
+          <h3>AI setup</h3>
+          <p class="small">Pick a preset, then save as an AI connection. You can keep multiple connections and switch between them.</p>
+
+          <div class="row">
+            <div>
+              <label>Preset</label>
+              <select id="aiPresetSelect"></select>
+            </div>
+            <div class="button-stack">
+              <button id="applyAiPresetBtn" class="ghost">Apply preset</button>
+            </div>
+          </div>
+
+          <input type="hidden" id="aiConnEditingId" />
+
+          <div class="row three">
+            <div>
+              <label>Connection name</label>
+              <input id="aiConnName" placeholder="e.g. Free local model" />
+            </div>
+            <div>
+              <label>Provider</label>
+              <select id="aiProvider">
+                <option value="openai">OpenAI</option>
+                <option value="openrouter">OpenRouter</option>
+                <option value="ollama">Ollama (local/free)</option>
+                <option value="custom">Custom (OpenAI-compatible)</option>
+              </select>
+            </div>
+            <div>
+              <label>Model</label>
+              <input id="aiModel" placeholder="e.g. llama3.2:latest" />
+            </div>
+          </div>
+
+          <div class="row">
+            <div>
+              <label>Base URL</label>
+              <input id="aiBaseUrl" placeholder="e.g. https://api.openai.com/v1" />
+            </div>
+            <div>
+              <label>API key (leave blank for local Ollama)</label>
+              <input id="aiApiKey" type="password" placeholder="sk-..." />
+            </div>
+          </div>
+
+          <div class="actions">
+            <button id="testAiConnBtn" class="ghost">Test connection</button>
+            <button id="saveAiConnBtn" class="primary">Save connection</button>
+            <button id="clearAiConnFormBtn" class="ghost">Clear form</button>
+          </div>
+
+          <p id="aiSetupStatus" class="small"></p>
+        </div>
+
+        <div class="card">
+          <h3>Saved AI connections</h3>
+          <div id="aiConnectionsList"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="modalBackdrop" class="modal-backdrop hidden" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <h3 id="modalTitle" class="tight"></h3>
+      <div id="modalBody"></div>
+      <div id="modalActions" class="actions"></div>
+    </div>
+  </div>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

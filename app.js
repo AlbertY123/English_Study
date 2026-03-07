@@ -221,7 +221,7 @@ const AI_PRESETS = [
     name: "OpenRouter free model",
     provider: "openrouter",
     baseUrl: "https://openrouter.ai/api/v1",
-    model: "meta-llama/llama-3.1-8b-instruct:free",
+    model: "nvidia/nemotron-3-nano-30b-a3b:free",
     apiKey: "",
     note: "Requires OpenRouter key. Uses a free-tier model."
   },
@@ -236,6 +236,69 @@ const AI_PRESETS = [
   }
 ];
 
+const ADVANCED_VOCAB_BANK = [
+  {
+    word: "multifaceted",
+    meaning: "having many connected parts or dimensions that need to be considered together",
+    example: "Steinbeck presents Curley’s wife as a multifaceted figure whose isolation is shaped by both gendered expectations and social class."
+  },
+  {
+    word: "juxtaposition",
+    meaning: "placing two ideas, images, or characters side by side to highlight contrast",
+    example: "The juxtaposition of George and Crooks reveals how different forms of loneliness operate on the ranch."
+  },
+  {
+    word: "inexorable",
+    meaning: "impossible to stop or prevent; relentless",
+    example: "The novel frames the collapse of the American Dream as an inexorable result of economic hardship."
+  },
+  {
+    word: "paradoxical",
+    meaning: "appearing contradictory but containing a deeper truth",
+    example: "George’s final act is paradoxical, combining violence with compassion in the same moment."
+  },
+  {
+    word: "ostensibly",
+    meaning: "apparently or on the surface, though not necessarily in reality",
+    example: "Slim is ostensibly neutral, yet his authority quietly shapes how others interpret moral decisions."
+  },
+  {
+    word: "ameliorate",
+    meaning: "to make a difficult situation better or more tolerable",
+    example: "The dream of the farm functions as a narrative device to ameliorate the men’s daily alienation."
+  },
+  {
+    word: "pernicious",
+    meaning: "causing serious harm in a gradual or subtle way",
+    example: "Steinbeck critiques the pernicious effects of prejudice, showing how routine exclusion damages identity."
+  },
+  {
+    word: "ubiquitous",
+    meaning: "present everywhere; widespread",
+    example: "Fear is ubiquitous in the novella, influencing characters across every social position."
+  },
+  {
+    word: "evocative",
+    meaning: "bringing strong images, feelings, or memories to mind",
+    example: "The recurring image of rabbits is evocative because it transforms a simple fantasy into emotional refuge."
+  },
+  {
+    word: "ambivalent",
+    meaning: "having mixed or conflicting feelings about something",
+    example: "Candy is ambivalent about hope, clinging to the dream while also anticipating its failure."
+  },
+  {
+    word: "hegemony",
+    meaning: "dominance by one social group over others, especially through accepted norms",
+    example: "The bunkhouse hierarchy reflects a hegemony that normalises racial and economic inequality."
+  },
+  {
+    word: "quintessential",
+    meaning: "the most perfect or typical example of a quality",
+    example: "Lennie becomes the quintessential tragic outsider whose innocence is incompatible with a brutal social order."
+  }
+];
+
 let state = {
   books: [],
   activeBookId: null,
@@ -246,7 +309,10 @@ let state = {
     aiConnections: [],
     activeAiConnectionId: null,
     gradeCustomRubricText: "",
-    memoryTimerSeconds: 0
+    memoryTimerSeconds: 0,
+    memoriseTimerSeconds: 0,
+    vocabCurrentWord: null,
+    vocabRecentWords: []
   }
 };
 
@@ -254,6 +320,10 @@ let memorySession = null;
 let memoryChecked = false;
 let memoryTimerInterval = null;
 let memoryTimerRemaining = 0;
+
+let memoriseSession = null;
+let memoriseTimerInterval = null;
+let memoriseTimerRemaining = 0;
 
 const $ = (id) => document.getElementById(id);
 
@@ -389,6 +459,17 @@ function loadState() {
   if (typeof state.settings.activeAiConnectionId !== "string") state.settings.activeAiConnectionId = null;
   if (typeof state.settings.gradeCustomRubricText !== "string") state.settings.gradeCustomRubricText = "";
   if (typeof state.settings.memoryTimerSeconds !== "number") state.settings.memoryTimerSeconds = 0;
+  if (typeof state.settings.memoriseTimerSeconds !== "number") state.settings.memoriseTimerSeconds = state.settings.memoryTimerSeconds || 0;
+  if (!state.settings.vocabCurrentWord || typeof state.settings.vocabCurrentWord !== "object") state.settings.vocabCurrentWord = null;
+  if (
+    state.settings.vocabCurrentWord &&
+    (typeof state.settings.vocabCurrentWord.word !== "string" ||
+      typeof state.settings.vocabCurrentWord.meaning !== "string" ||
+      typeof state.settings.vocabCurrentWord.example !== "string")
+  ) {
+    state.settings.vocabCurrentWord = null;
+  }
+  if (!Array.isArray(state.settings.vocabRecentWords)) state.settings.vocabRecentWords = [];
 
   if ((rawSettings.openaiKey || rawSettings.openaiModel) && !rawSettings._legacyMigrated) {
     const migrated = {
@@ -510,7 +591,7 @@ function bindEvents() {
   $("quoteSearch").addEventListener("input", renderQuoteList);
   $("quoteSort").addEventListener("change", renderQuoteList);
 
-  // Memorise
+  // Recall (legacy memorise system)
   $("startMemorySessionBtn").addEventListener("click", startMemorySession);
   $("memoryTheme").addEventListener("change", renderMemoryDueCount);
   $("checkMemoryAnswerBtn").addEventListener("click", checkMemoryAnswer);
@@ -519,6 +600,23 @@ function bindEvents() {
   $("memoryGoodBtn").addEventListener("click", () => rateMemory("good"));
   $("memoryEasyBtn").addEventListener("click", () => rateMemory("easy"));
   $("aiMemoryHintBtn").addEventListener("click", aiMemoryHint);
+
+  // Memorise (typing run)
+  $("memoriseSource").addEventListener("change", onMemoriseSourceChange);
+  $("memoriseTheme").addEventListener("change", onMemoriseThemeChange);
+  $("startMemoriseBtn").addEventListener("click", startMemoriseRun);
+  $("nextMemoriseStageBtn").addEventListener("click", moveToNextMemoriseStage);
+  $("resetMemoriseBtn").addEventListener("click", resetMemoriseRun);
+  $("memoriseTypeInput").addEventListener("input", renderMemoriseWordStream);
+  $("memoriseTypeInput").addEventListener("keydown", onMemoriseTypingKeydown);
+
+  // Expand Vocabulary
+  $("nextVocabWordBtn").addEventListener("click", showNextVocabularyWord);
+  $("gradeVocabSentenceBtn").addEventListener("click", gradeVocabularySentence);
+  $("clearVocabSentenceBtn").addEventListener("click", () => {
+    $("vocabSentenceInput").value = "";
+    setOutputMarkdown("vocabGradeOutput", "");
+  });
 
   // Plans
   $("newPlanBtn").addEventListener("click", () => buildPlanEditor());
@@ -563,6 +661,8 @@ function renderAll() {
 
   renderMemoryControls();
   renderMemoryDueCount();
+  renderMemoriseControls();
+  renderVocabularyControls();
 
   renderPlanControls();
   renderSavedPlans();
@@ -794,6 +894,7 @@ function renderThemeControls() {
   renderThemeCheckboxes();
   fillThemeSelect($("quoteFilterTheme"), true);
   fillThemeSelect($("memoryTheme"), true);
+  fillThemeSelect($("memoriseTheme"), false);
   fillThemeSelect($("planTheme"), false);
 }
 
@@ -1063,7 +1164,7 @@ function renderQuoteList() {
           ${noteLines ? `<details><summary>Theme meanings</summary><ul>${noteLines}</ul></details>` : ""}
           <div class="actions">
             <button class="ghost" data-action="edit">Edit</button>
-            <button class="ghost" data-action="toggle-memory">${q.memorise ? "Remove from memorise" : "Add to memorise"}</button>
+            <button class="ghost" data-action="toggle-memory">${q.memorise ? "Remove from recall set" : "Add to recall set"}</button>
             <button class="danger" data-action="delete">Delete</button>
           </div>
         </div>
@@ -1237,7 +1338,7 @@ function startMemorySession() {
   if (!queue.length) {
     clearMemoryTimer();
     $("memoryPrompt").textContent = "No cards";
-    $("memoryMeta").textContent = "Add quotes and set Memorise = Yes.";
+    $("memoryMeta").textContent = "Add quotes and set Recall set = Yes.";
     $("memoryTypeArea").classList.add("hidden");
     $("memoryReveal").classList.add("hidden");
     $("memoryTarget").textContent = "";
@@ -1406,6 +1507,456 @@ async function rateMemory(level) {
   saveState();
   renderMemoryDueCount();
   showNextMemoryCard();
+}
+
+// -----------------
+// MEMORISE (typing run)
+// -----------------
+
+function renderMemoriseControls() {
+  const timerEl = $("memoriseTimer");
+  if (timerEl) {
+    const saved = Number(state.settings.memoriseTimerSeconds || 0);
+    if (Array.from(timerEl.options).some((o) => Number(o.value) === saved)) {
+      timerEl.value = String(saved);
+    }
+    timerEl.onchange = () => {
+      state.settings.memoriseTimerSeconds = Number(timerEl.value || 0);
+      saveState();
+    };
+  }
+
+  populateMemoriseQuoteSelect();
+  onMemoriseSourceChange();
+
+  if (!memoriseSession) {
+    $("memoriseStageInfo").textContent = "";
+    $("memoriseTimerDisplay").textContent = "";
+    $("memoriseProgress").textContent = "";
+    $("memoriseWordStream").innerHTML = "";
+    $("memoriseResult").innerHTML = "";
+    $("memoriseTypeInput").value = "";
+    $("memoriseFullText").textContent = "";
+    $("nextMemoriseStageBtn").classList.add("hidden");
+  }
+
+  if (memoriseSession && memoriseSession.bookId !== currentBook().id) {
+    resetMemoriseRun();
+  }
+}
+
+function onMemoriseSourceChange() {
+  const source = $("memoriseSource")?.value || "quote-analysis";
+  const isCustom = source === "custom";
+
+  $("memoriseCustomWrap")?.classList.toggle("hidden", !isCustom);
+  $("memoriseTheme").disabled = isCustom;
+  $("memoriseQuote").disabled = isCustom;
+
+  if (!isCustom) populateMemoriseQuoteSelect();
+}
+
+function onMemoriseThemeChange() {
+  populateMemoriseQuoteSelect();
+}
+
+function getMemoriseQuoteAnalysisOptions(theme) {
+  if (!theme) return [];
+  return bookQuotes().filter((q) => {
+    if (!(q.themes || []).includes(theme)) return false;
+    return String(q.themeNotes?.[theme] || "").trim();
+  });
+}
+
+function populateMemoriseQuoteSelect() {
+  const host = $("memoriseQuote");
+  const theme = $("memoriseTheme")?.value;
+  if (!host) return;
+
+  const options = getMemoriseQuoteAnalysisOptions(theme);
+  host.innerHTML = `<option value="">Select quote...</option>`;
+
+  options.forEach((q) => {
+    const opt = document.createElement("option");
+    opt.value = q.id;
+    opt.textContent = `${q.speaker || "?"} (${q.location || "?"}) — ${shorten(q.text, 55)}`;
+    host.appendChild(opt);
+  });
+}
+
+function buildMemorisePassageFromInputs() {
+  const source = $("memoriseSource").value;
+
+  if (source === "custom") {
+    const text = $("memoriseCustomPassage").value.trim();
+    return { text, meta: "Custom passage" };
+  }
+
+  const theme = $("memoriseTheme").value;
+  const quoteId = $("memoriseQuote").value;
+  const q = state.quotes.find((item) => item.id === quoteId);
+  if (!q || !theme) return { text: "", meta: "" };
+
+  const analysis = String(q.themeNotes?.[theme] || "").trim();
+  return {
+    text: analysis,
+    meta: `${q.speaker || "Unknown"} • ${q.location || "Unknown"} • ${theme}`
+  };
+}
+
+function clearMemoriseTimer() {
+  if (memoriseTimerInterval) {
+    clearInterval(memoriseTimerInterval);
+    memoriseTimerInterval = null;
+  }
+  memoriseTimerRemaining = 0;
+  $("memoriseTimerDisplay").textContent = "";
+}
+
+function startMemoriseTimer() {
+  clearMemoriseTimer();
+  if (!memoriseSession) return;
+
+  const seconds = Number(memoriseSession.timerSeconds || 0);
+  if (!seconds || seconds <= 0) return;
+
+  memoriseTimerRemaining = seconds;
+  $("memoriseTimerDisplay").textContent = `Timer: ${memoriseTimerRemaining}s`;
+
+  memoriseTimerInterval = setInterval(() => {
+    memoriseTimerRemaining -= 1;
+    if (memoriseTimerRemaining <= 0) {
+      clearMemoriseTimer();
+      $("memoriseTimerDisplay").textContent = "Timer: Time up";
+      completeMemoriseStage("timeout");
+      return;
+    }
+    $("memoriseTimerDisplay").textContent = `Timer: ${memoriseTimerRemaining}s`;
+  }, 1000);
+}
+
+function tokenizeMemoriseWords(text) {
+  return String(text || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+function normalizeMemoriseWord(word) {
+  return String(word || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9']/g, "");
+}
+
+function splitWordParts(word) {
+  const match = String(word).match(/^([^A-Za-z0-9']*)([A-Za-z0-9']+)([^A-Za-z0-9']*)$/);
+  if (!match) {
+    return { prefix: "", core: String(word), suffix: "" };
+  }
+  return { prefix: match[1], core: match[2], suffix: match[3] };
+}
+
+function maskWordByLettersForMemorise(word, intensity = 0.5) {
+  const { prefix, core, suffix } = splitWordParts(word);
+  if (!core) return word;
+  if (core.length <= 2) return `${prefix}${core[0]}_${suffix}`;
+
+  const keepLast = intensity < 0.75;
+  const tail = keepLast ? core.slice(-1) : "";
+  const middleLen = Math.max(1, core.length - 1 - (keepLast ? 1 : 0));
+  const hiddenMiddle = "_".repeat(Math.max(1, Math.round(middleLen * Math.min(1, intensity + 0.25))));
+
+  return `${prefix}${core[0]}${hiddenMiddle}${tail}${suffix}`;
+}
+
+function memoriseDeterministicPick(wordIndex, stage) {
+  return ((wordIndex * 89 + stage * 97 + 31) % 100) / 100;
+}
+
+function maskWordForMemoriseStage(word, stage, maxStages, maskMode, wordIndex) {
+  if (stage <= 0) return word;
+
+  const maxStep = Math.max(1, maxStages - 1);
+  const ratio = Math.min(1, stage / maxStep);
+  const mode = maskMode === "mixed"
+    ? ((wordIndex + stage) % 2 === 0 ? "words" : "letters")
+    : maskMode;
+
+  const pick = memoriseDeterministicPick(wordIndex, stage);
+
+  if (ratio >= 0.99) {
+    if (mode === "letters") return maskWordByLettersForMemorise(word, 1);
+    return "_".repeat(Math.max(3, Math.min(12, String(word).length)));
+  }
+
+  if (mode === "words") {
+    const hideRatio = Math.min(0.92, ratio * 0.95);
+    if (pick < hideRatio) {
+      return "_".repeat(Math.max(3, Math.min(12, String(word).length)));
+    }
+    return word;
+  }
+
+  if (mode === "letters") {
+    if (pick < Math.min(0.95, ratio * 1.08)) {
+      return maskWordByLettersForMemorise(word, ratio);
+    }
+    return word;
+  }
+
+  if (pick < ratio * 0.65) {
+    return "_".repeat(Math.max(3, Math.min(12, String(word).length)));
+  }
+
+  return maskWordByLettersForMemorise(word, ratio * 0.9);
+}
+
+function renderMemoriseProgress() {
+  if (!memoriseSession) {
+    $("memoriseProgress").textContent = "";
+    return;
+  }
+
+  const total = memoriseSession.words.length;
+  const done = memoriseSession.typedWords.length;
+  const stageLabel = `${memoriseSession.stage + 1}/${memoriseSession.maxStages}`;
+  $("memoriseProgress").textContent = `Stage ${stageLabel} • Progress: ${done}/${total} words`;
+}
+
+function renderMemoriseWordStream() {
+  const host = $("memoriseWordStream");
+  if (!host) return;
+
+  if (!memoriseSession) {
+    host.innerHTML = "";
+    return;
+  }
+
+  const typed = memoriseSession.typedWords;
+  const currentTyped = $("memoriseTypeInput")?.value.trim() || "";
+  const wordsHtml = memoriseSession.words.map((word, index) => {
+    const masked = maskWordForMemoriseStage(word, memoriseSession.stage, memoriseSession.maxStages, memoriseSession.maskMode, index);
+
+    let classes = "memorise-word";
+    if (index < typed.length) {
+      const ok = normalizeMemoriseWord(typed[index]) === normalizeMemoriseWord(word);
+      classes += ok ? " is-correct" : " is-wrong";
+    } else if (index === typed.length && !memoriseSession.stageCompleted) {
+      classes += " is-active";
+      if (currentTyped) {
+        const expectedStart = normalizeMemoriseWord(word).slice(0, normalizeMemoriseWord(currentTyped).length);
+        if (normalizeMemoriseWord(currentTyped) !== expectedStart) classes += " is-wrong-live";
+      }
+    }
+
+    if (masked.includes("_")) classes += " is-masked";
+
+    return `<span class="${classes}">${escapeHtml(masked)}</span>`;
+  }).join(" ");
+
+  host.innerHTML = wordsHtml;
+  renderMemoriseProgress();
+}
+
+function startMemoriseRun() {
+  const source = $("memoriseSource").value;
+  const maskMode = $("memoriseMaskMode").value;
+  const timerSeconds = Number($("memoriseTimer")?.value || 0);
+  const maxStages = Math.max(2, Number($("memoriseStages")?.value || 5));
+
+  state.settings.memoriseTimerSeconds = timerSeconds;
+  saveState();
+
+  const passage = buildMemorisePassageFromInputs();
+  const words = tokenizeMemoriseWords(passage.text);
+
+  if (!words.length) {
+    alert(source === "custom"
+      ? "Enter a custom passage first."
+      : "Select a quote and make sure the selected theme has saved analysis.");
+    return;
+  }
+
+  memoriseSession = {
+    bookId: currentBook().id,
+    source,
+    maskMode,
+    timerSeconds,
+    maxStages,
+    stage: 0,
+    fullText: passage.text,
+    meta: passage.meta,
+    words,
+    typedWords: [],
+    stageStartedAt: Date.now(),
+    stageCompleted: false,
+    results: []
+  };
+
+  $("memoriseResult").innerHTML = "";
+  $("memoriseFullText").textContent = passage.text;
+  $("nextMemoriseStageBtn").classList.add("hidden");
+
+  renderMemoriseStage();
+}
+
+function renderMemoriseStage() {
+  if (!memoriseSession) return;
+
+  memoriseSession.typedWords = [];
+  memoriseSession.stageCompleted = false;
+  memoriseSession.stageStartedAt = Date.now();
+  $("memoriseTypeInput").value = "";
+  $("memoriseTypeInput").disabled = false;
+  $("nextMemoriseStageBtn").classList.add("hidden");
+
+  const stageNum = memoriseSession.stage + 1;
+  const final = stageNum === memoriseSession.maxStages;
+
+  $("memoriseStageInfo").textContent = final
+    ? `Stage ${stageNum}/${memoriseSession.maxStages} • Final memory stage (${memoriseSession.meta || ""})`
+    : `Stage ${stageNum}/${memoriseSession.maxStages} • Type the full passage, then continue`;
+
+  renderMemoriseWordStream();
+  startMemoriseTimer();
+
+  setTimeout(() => {
+    $("memoriseTypeInput").focus();
+  }, 0);
+}
+
+function commitMemoriseCurrentWord() {
+  if (!memoriseSession || memoriseSession.stageCompleted) return;
+
+  const input = $("memoriseTypeInput");
+  const typed = (input?.value || "").trim();
+  if (!typed) return;
+
+  if (memoriseSession.typedWords.length >= memoriseSession.words.length) return;
+
+  memoriseSession.typedWords.push(typed);
+  input.value = "";
+
+  if (memoriseSession.typedWords.length >= memoriseSession.words.length) {
+    completeMemoriseStage("done");
+    return;
+  }
+
+  renderMemoriseWordStream();
+}
+
+function onMemoriseTypingKeydown(e) {
+  if (!memoriseSession || memoriseSession.stageCompleted) return;
+
+  if ([" ", "Enter", "Tab"].includes(e.key)) {
+    e.preventDefault();
+    commitMemoriseCurrentWord();
+    return;
+  }
+
+  if (e.key === "Backspace") {
+    const input = $("memoriseTypeInput");
+    if (!input.value.trim() && memoriseSession.typedWords.length > 0) {
+      e.preventDefault();
+      memoriseSession.typedWords.pop();
+      renderMemoriseWordStream();
+    }
+  }
+}
+
+function summariseMemoriseStage(stageResult) {
+  const scoreLine = `Stage ${stageResult.stage + 1}: ${stageResult.correct}/${stageResult.total} correct (${stageResult.accuracy}%)`;
+  const speedLine = `Time: ${stageResult.seconds}s • Estimated pace: ${stageResult.wpm} WPM`;
+  return `${scoreLine}\n${speedLine}`;
+}
+
+function completeMemoriseStage(reason = "done") {
+  if (!memoriseSession || memoriseSession.stageCompleted) return;
+
+  memoriseSession.stageCompleted = true;
+  clearMemoriseTimer();
+  $("memoriseTypeInput").disabled = true;
+
+  const seconds = Math.max(1, Math.round((Date.now() - memoriseSession.stageStartedAt) / 1000));
+  const total = memoriseSession.words.length;
+  let correct = 0;
+
+  for (let i = 0; i < total; i += 1) {
+    const expected = normalizeMemoriseWord(memoriseSession.words[i]);
+    const typed = normalizeMemoriseWord(memoriseSession.typedWords[i] || "");
+    if (expected && typed && expected === typed) correct += 1;
+  }
+
+  const accuracy = Math.round((correct / total) * 100);
+  const wpm = Math.max(0, Math.round((memoriseSession.typedWords.length / Math.max(1, seconds)) * 60));
+
+  const result = {
+    stage: memoriseSession.stage,
+    seconds,
+    total,
+    correct,
+    accuracy,
+    wpm,
+    reason
+  };
+  memoriseSession.results[memoriseSession.stage] = result;
+
+  renderMemoriseWordStream();
+
+  const isFinal = memoriseSession.stage >= memoriseSession.maxStages - 1;
+  const header = isFinal
+    ? "## Memorise run complete"
+    : "## Stage complete";
+
+  const lines = [
+    header,
+    "",
+    summariseMemoriseStage(result)
+  ];
+
+  if (reason === "timeout") {
+    lines.push("", "Timer ended this stage before you finished the passage.");
+  }
+
+  if (!isFinal) {
+    lines.push("", "Press **Next stage** for stronger masking.");
+    $("nextMemoriseStageBtn").classList.remove("hidden");
+  } else {
+    const finalAvg = Math.round(
+      memoriseSession.results
+        .filter(Boolean)
+        .reduce((sum, r) => sum + r.accuracy, 0) /
+      Math.max(1, memoriseSession.results.filter(Boolean).length)
+    );
+
+    lines.push("", `Average accuracy across stages: **${finalAvg}%**.`);
+    lines.push("At this point you should be able to type the full passage from memory.");
+    $("nextMemoriseStageBtn").classList.add("hidden");
+  }
+
+  setOutputMarkdown("memoriseResult", lines.join("\n"));
+}
+
+function moveToNextMemoriseStage() {
+  if (!memoriseSession) return;
+  if (!memoriseSession.stageCompleted) return;
+  if (memoriseSession.stage >= memoriseSession.maxStages - 1) return;
+
+  memoriseSession.stage += 1;
+  renderMemoriseStage();
+}
+
+function resetMemoriseRun() {
+  clearMemoriseTimer();
+  memoriseSession = null;
+
+  $("memoriseTypeInput").value = "";
+  $("memoriseTypeInput").disabled = false;
+  $("memoriseStageInfo").textContent = "";
+  $("memoriseProgress").textContent = "";
+  $("memoriseWordStream").innerHTML = "";
+  $("memoriseResult").innerHTML = "";
+  $("nextMemoriseStageBtn").classList.add("hidden");
 }
 
 // -----------------
@@ -2317,6 +2868,141 @@ function extractPromptFocus(prompt) {
 }
 
 // -----------------
+// EXPAND VOCABULARY
+// -----------------
+
+function renderVocabularyControls() {
+  const active = getActiveAiConnection();
+  const activeSummary = $("vocabActiveAiSummary");
+  if (activeSummary) {
+    activeSummary.textContent = active
+      ? `Active AI grader: ${active.name} • ${active.model}`
+      : "Active AI grader: none configured. Set one in AI Setup.";
+  }
+
+  let card = state.settings.vocabCurrentWord;
+  if (!card && ADVANCED_VOCAB_BANK.length) {
+    card = pickNextVocabularyWord();
+    if (card) {
+      state.settings.vocabCurrentWord = card;
+      state.settings.vocabRecentWords = Array.from(new Set([...(state.settings.vocabRecentWords || []), card.word])).slice(-60);
+      saveState();
+    }
+  }
+
+  if (!card) {
+    $("vocabWordDisplay").textContent = "No words available.";
+    $("vocabMeaningDisplay").textContent = "";
+    $("vocabExampleDisplay").textContent = "";
+    return;
+  }
+
+  $("vocabWordDisplay").innerHTML = `<strong>Word:</strong> ${escapeHtml(card.word)}`;
+  $("vocabMeaningDisplay").innerHTML = `<strong>Meaning:</strong> ${escapeHtml(card.meaning)}`;
+  $("vocabExampleDisplay").innerHTML = `<strong>Essay example:</strong> ${escapeHtml(card.example)}`;
+}
+
+function pickNextVocabularyWord() {
+  if (!ADVANCED_VOCAB_BANK.length) return null;
+
+  const recent = new Set((state.settings.vocabRecentWords || []).map((w) => String(w || "").toLowerCase()));
+  let candidates = ADVANCED_VOCAB_BANK.filter((item) => !recent.has(String(item.word || "").toLowerCase()));
+
+  if (!candidates.length) {
+    state.settings.vocabRecentWords = [];
+    candidates = [...ADVANCED_VOCAB_BANK];
+  }
+
+  const idx = Math.floor(Math.random() * candidates.length);
+  return { ...candidates[idx] };
+}
+
+function showNextVocabularyWord() {
+  const next = pickNextVocabularyWord();
+  if (!next) {
+    alert("No vocabulary words available.");
+    return;
+  }
+
+  state.settings.vocabCurrentWord = next;
+  state.settings.vocabRecentWords = Array.from(new Set([...(state.settings.vocabRecentWords || []), next.word])).slice(-60);
+  saveState();
+
+  $("vocabSentenceInput").value = "";
+  setOutputMarkdown("vocabGradeOutput", "");
+  renderVocabularyControls();
+}
+
+async function gradeVocabularySentence() {
+  const sentence = $("vocabSentenceInput").value.trim();
+  const card = state.settings.vocabCurrentWord;
+
+  if (!card) {
+    alert("Show a hard word first.");
+    return;
+  }
+
+  if (!sentence) {
+    alert("Write a sentence first.");
+    return;
+  }
+
+  const targetWord = String(card.word || "").trim();
+  if (!targetWord) {
+    alert("Current word is invalid. Show another hard word.");
+    return;
+  }
+
+  const targetRegex = new RegExp(`\\b${escapeRegExp(targetWord)}(?:s|ed|ing)?\\b`, "i");
+  if (!targetRegex.test(sentence)) {
+    setOutputMarkdown(
+      "vocabGradeOutput",
+      `Your sentence needs to include **${targetWord}** directly. Try again using the exact target word.`
+    );
+    return;
+  }
+
+  const connection = getActiveAiConnection();
+  if (!connection) {
+    alert("No AI connection configured. Open AI Setup.");
+    return;
+  }
+
+  setOutputMarkdown("vocabGradeOutput", "AI: grading your sentence...");
+
+  const system =
+    "You are a strict senior-English tutor. Grade one student sentence for accurate, formal use of a target advanced vocabulary word. Return markdown only.";
+
+  const user = [
+    `Target word: ${targetWord}`,
+    `Meaning: ${card.meaning}`,
+    `Model example: ${card.example}`,
+    `Student sentence: ${sentence}`,
+    "Grade criteria (0-10 total):",
+    "- Correct meaning usage (0-4)",
+    "- Grammar + sentence control (0-2)",
+    "- Formal essay tone (0-2)",
+    "- Integration quality in argument context (0-2)",
+    "Required output format:",
+    "## Score",
+    "<X/10 + one-line judgement>",
+    "## What works",
+    "- ...",
+    "## What to improve",
+    "- ...",
+    "## Better version",
+    "<one improved sentence using the same target word>"
+  ].join("\n");
+
+  try {
+    const text = await requestAiChat({ connection, system, user });
+    setOutputMarkdown("vocabGradeOutput", text || "(No text returned.)");
+  } catch (e) {
+    setOutputMarkdown("vocabGradeOutput", `AI grading failed.\n\n${friendlyConnectionError(e, connection)}`);
+  }
+}
+
+// -----------------
 // SETTINGS (AI connections)
 // -----------------
 
@@ -2404,7 +3090,7 @@ function applyProviderDefaults() {
 
   if (provider === "openrouter") {
     if (!base || /openai\.com|localhost:11434/i.test(base)) $("aiBaseUrl").value = "https://openrouter.ai/api/v1";
-    if (!model) $("aiModel").value = "meta-llama/llama-3.1-8b-instruct:free";
+    if (!model) $("aiModel").value = "nvidia/nemotron-3-nano-30b-a3b:free";
     $("aiSetupStatus").textContent = "OpenRouter selected. Add your OpenRouter API key.";
     return;
   }
@@ -2450,6 +3136,7 @@ function saveAiConnectionFromForm() {
   saveState();
   renderAiConnectionsList();
   renderGradeControls();
+  renderVocabularyControls();
   $("aiSetupStatus").textContent = "Saved and set as active.";
 }
 
@@ -2526,6 +3213,7 @@ function renderAiConnectionsList() {
         saveState();
         renderAiConnectionsList();
         renderGradeControls();
+        renderVocabularyControls();
         return;
       }
 
@@ -2572,6 +3260,7 @@ function renderAiConnectionsList() {
         saveState();
         renderSettingsControls();
         renderGradeControls();
+        renderVocabularyControls();
       }
     });
   });
@@ -2949,6 +3638,10 @@ function escapeHtml(str) {
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#039;");
+}
+
+function escapeRegExp(text) {
+  return String(text || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 function similarity(a, b) {

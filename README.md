@@ -7,6 +7,7 @@ A simple, fast study + essay-writing tool that works for **any English text**.
 - **Books** — add/switch books, edit theme list, and use AI to suggest themes.
 - **Quotes** — build a quote bank, AI-suggest themes for a quote, AI-fill theme meanings, and per-theme AI fill/strengthen buttons.
 - **Memorise** — spaced repetition with timer options, AI memory hints, and AI judging mode for your quote analysis.
+- **Expand Vocabulary** — shows advanced essay vocabulary (word + meaning + example) and AI-grades your own sentence using the target word.
 - **Plans** — 3 body paragraphs × 3 quotes each, plus AI draft-remaining generation (fills only missing fields) and AI sentence polishing.
 - **Grade** — AI grading using your active connection + optional uploaded custom rubric (.txt/.md).
 - **Settings** — AI setup, presets, model linking, connection testing, and active-connection switching.

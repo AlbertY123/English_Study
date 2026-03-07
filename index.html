@@ -15,7 +15,7 @@
       <div class="brand">
         <h1>English Study</h1>
         <p class="brand-byline">by YAO, Albert</p>
-        <p class="small">Quotes • Plans • Memorise • Feedback</p>
+        <p class="small">Quotes • Recall • Memorise • Feedback</p>
       </div>
 
       <div class="card compact">
@@ -29,7 +29,9 @@
       <nav>
         <button class="tab-btn active" data-tab="books">Books</button>
         <button class="tab-btn" data-tab="quotes">Quotes</button>
+        <button class="tab-btn" data-tab="recall">Recall</button>
         <button class="tab-btn" data-tab="memorise">Memorise</button>
+        <button class="tab-btn" data-tab="vocabulary">Expand Vocabulary</button>
         <button class="tab-btn" data-tab="plans">Plans</button>
         <button class="tab-btn" data-tab="grade">Grade</button>
         <button class="tab-btn" data-tab="settings">AI Setup</button>
@@ -103,7 +105,7 @@
               <input id="quoteLocation" placeholder="e.g. Chapter 4" />
             </div>
             <div>
-              <label>Memorise</label>
+              <label>Recall set</label>
               <select id="quoteMemorise">
                 <option value="yes">Yes</option>
                 <option value="no">No</option>
@@ -154,9 +156,9 @@
         </div>
       </section>
 
-      <!-- MEMORISE -->
-      <section id="memorise" class="tab">
-        <h2>Memorise</h2>
+      <!-- RECALL -->
+      <section id="recall" class="tab">
+        <h2>Recall</h2>
 
         <div class="card">
           <div class="row three">
@@ -217,6 +219,122 @@
             <button id="aiMemoryHintBtn" class="ghost">AI: memory hint</button>
           </div>
           <div id="memoryAiOutput" class="output"></div>
+        </div>
+      </section>
+
+      <!-- MEMORISE -->
+      <section id="memorise" class="tab">
+        <h2>Memorise</h2>
+
+        <div class="card">
+          <div class="row three">
+            <div>
+              <label>Passage source</label>
+              <select id="memoriseSource">
+                <option value="quote-analysis">Quote analysis</option>
+                <option value="custom">Custom passage</option>
+              </select>
+            </div>
+            <div>
+              <label>Theme</label>
+              <select id="memoriseTheme"></select>
+            </div>
+            <div>
+              <label>Quote</label>
+              <select id="memoriseQuote"></select>
+            </div>
+          </div>
+
+          <div id="memoriseCustomWrap" class="hidden">
+            <label>Custom passage</label>
+            <textarea id="memoriseCustomPassage" rows="5" placeholder="Paste the passage you want to memorise."></textarea>
+          </div>
+
+          <div class="row three">
+            <div>
+              <label>Masking style</label>
+              <select id="memoriseMaskMode">
+                <option value="mixed">Mixed (letters + words)</option>
+                <option value="letters">Letters first</option>
+                <option value="words">Words first</option>
+              </select>
+            </div>
+            <div>
+              <label>Timer per stage</label>
+              <select id="memoriseTimer">
+                <option value="0">Off</option>
+                <option value="30">30s</option>
+                <option value="60">60s</option>
+                <option value="90">90s</option>
+                <option value="120">120s</option>
+              </select>
+            </div>
+            <div>
+              <label>Difficulty stages</label>
+              <select id="memoriseStages">
+                <option value="4">4</option>
+                <option value="5" selected>5</option>
+                <option value="6">6</option>
+                <option value="7">7</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="actions">
+            <button id="startMemoriseBtn" class="primary">Start memorise run</button>
+            <button id="nextMemoriseStageBtn" class="ghost hidden">Next stage</button>
+            <button id="resetMemoriseBtn" class="ghost">Reset</button>
+          </div>
+
+          <p id="memoriseStageInfo" class="small"></p>
+          <p id="memoriseTimerDisplay" class="small"></p>
+          <p id="memoriseProgress" class="small"></p>
+
+          <div class="memorise-typing-box">
+            <div id="memoriseWordStream" class="memorise-word-stream"></div>
+            <input id="memoriseTypeInput" class="memorise-input" placeholder="Type and press space to move to next word" autocomplete="off" />
+          </div>
+
+          <div id="memoriseResult" class="output"></div>
+
+          <details class="small">
+            <summary>Show full target passage</summary>
+            <p id="memoriseFullText"></p>
+          </details>
+        </div>
+      </section>
+
+      <!-- VOCABULARY -->
+      <section id="vocabulary" class="tab">
+        <h2>Expand Vocabulary</h2>
+
+        <div class="card">
+          <h3>Hard word challenge</h3>
+          <p class="small">Get a high-level essay word, learn the meaning, then use it in your own sentence.</p>
+          <p id="vocabActiveAiSummary" class="small"></p>
+
+          <div class="actions">
+            <button id="nextVocabWordBtn" class="primary">Show hard word</button>
+          </div>
+
+          <div class="memory-box">
+            <h3 id="vocabWordDisplay">Press “Show hard word”</h3>
+            <p id="vocabMeaningDisplay" class="small"></p>
+            <p id="vocabExampleDisplay"></p>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Use the word in an essay sentence</h3>
+          <label>Your sentence</label>
+          <textarea id="vocabSentenceInput" rows="4" placeholder="Write one formal sentence that uses the target word clearly."></textarea>
+
+          <div class="actions">
+            <button id="gradeVocabSentenceBtn" class="primary">AI: grade my sentence</button>
+            <button id="clearVocabSentenceBtn" class="ghost">Clear</button>
+          </div>
+
+          <div id="vocabGradeOutput" class="output"></div>
         </div>
       </section>
 
